@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="referrer" content="no-referrer" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'" />
+  <title>2027 年賀状｜お返しの受け取り（C-L02 実測検証ページ）</title>
+  <style>
+    :root {
+      --paper: #fdfdfb;
+      --bg: #f1f3f5;
+      --ink: #1d242b;
+      --muted: #5d6a78;
+      --mist: #4c7394;
+      --line: #dde3ea;
+      --ok: #165f3c;
+      --ok-bg: #eef7f1;
+      --warn: #8a5300;
+      --warn-bg: #fdf6e9;
+      --bad: #9e1f1f;
+      --bad-bg: #fdf0f0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100svh;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", Georgia, serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: clamp(18px, 4vw, 44px) 16px 56px;
+      line-height: 1.75;
+    }
+    .wrap {
+      width: 100%;
+      max-width: 680px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    /* 開封カード本体（和紙・朝霧テイスト） */
+    .card {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      box-shadow: 0 14px 36px rgba(20, 34, 52, 0.08);
+      padding: clamp(28px, 6vw, 56px) clamp(24px, 6vw, 52px);
+      position: relative;
+    }
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-family: "SF Mono", ui-monospace, Menlo, monospace;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 32px;
+    }
+    .card-top .year {
+      color: var(--ink);
+      font-weight: 600;
+    }
+    .badge-status {
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--muted);
+    }
+    .badge-status.ok { background: var(--ok-bg); color: var(--ok); border-color: #bfe2cc; }
+    .badge-status.warn { background: var(--warn-bg); color: var(--warn); border-color: #ebd3a2; }
+    .badge-status.bad { background: var(--bad-bg); color: var(--bad); border-color: #ebc2c2; }
+
+    .greeting-body {
+      font-size: clamp(16px, 2.5vw, 18.5px);
+      line-height: 2.0;
+      letter-spacing: 0.04em;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      min-height: 140px;
+      color: var(--ink);
+      margin: 0;
+    }
+    .greeting-body.empty {
+      color: var(--muted);
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+      font-size: 14px;
+      line-height: 1.75;
+    }
+    .card-footer {
+      margin-top: 36px;
+      padding-top: 18px;
+      border-top: 1px solid #eceff3;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .sender-name {
+      font-weight: 600;
+      color: var(--mist);
+      letter-spacing: 0.06em;
+    }
+    .privacy-pill {
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    /* 検証診断パネル（STEP 3 実測用・折りたたみ式） */
+    details.lab {
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 14px 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+      font-size: 13px;
+    }
+    details.lab summary {
+      cursor: pointer;
+      font-weight: 700;
+      color: var(--ink);
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    details.lab summary::-webkit-details-marker { display: none; }
+    .lab-grid {
+      margin-top: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      border-top: 1px solid var(--line);
+      padding-top: 14px;
+    }
+    dl.diag {
+      margin: 0;
+      display: grid;
+      grid-template-columns: 115px 1fr;
+      gap: 6px 12px;
+      font-size: 12.5px;
+    }
+    dl.diag dt { color: var(--muted); font-weight: 600; }
+    dl.diag dd { margin: 0; overflow-wrap: anywhere; }
+    pre.raw {
+      margin: 4px 0 0;
+      padding: 10px 12px;
+      background: #f4f6f9;
+      border-radius: 5px;
+      font: 12px/1.5 "SF Mono", ui-monospace, Menlo, monospace;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      max-height: 160px;
+      overflow: auto;
+    }
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    button.btn {
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--ink);
+      cursor: pointer;
+    }
+    button.btn:hover { background: #f6f8fb; border-color: #b7c4d3; }
+    button.btn.primary { background: #1d578a; color: #fff; border-color: #1d578a; }
+    textarea.manual {
+      width: 100%;
+      min-height: 76px;
+      padding: 8px 10px;
+      border: 1px solid #cbd4e0;
+      border-radius: 6px;
+      font-size: 13px;
+      font-family: inherit;
+      resize: vertical;
+    }
+    .copy-msg { font-size: 12px; color: var(--ok); align-self: center; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <article class="card" aria-live="polite">
+      <div class="card-top">
+        <div>
+          <div class="year">2027 · Happy New Year</div>
+          <div>to you</div>
+        </div>
+        <span id="statusBadge" class="badge-status">待機中</span>
+      </div>
+
+      <p id="greetingBody" class="greeting-body empty">URL のハッシュ（#m=...）に年賀状メッセージが含まれていると、ここに自動で開封表示されます。このページは完全にブラウザ内のみで動作し、サーバーへの送信・保存は一切行いません。</p>
+
+      <div class="card-footer">
+        <span id="senderLabel" class="sender-name"></span>
+        <span class="privacy-pill">ローカル復号のみ・サーバー保存なし（# フラグメント）</span>
+      </div>
+    </article>
+
+    <details class="lab" id="labPanel" open>
+      <summary>
+        <span>STEP 3 実測検証パネル（C-L02：リンク伝送・復号診断）</span>
+        <span id="summaryHint" style="font-weight:400;font-size:12px;color:#5d6a78;">クリックで開閉</span>
+      </summary>
+      <div class="lab-grid">
+        <dl class="diag">
+          <dt>判定</dt><dd id="diagVerdict">-</dd>
+          <dt>復号方式</dt><dd id="diagMode">-</dd>
+          <dt>文字数 / バイト</dt><dd id="diagSize">-</dd>
+          <dt>差出人 (from)</dt><dd id="diagFrom">-</dd>
+          <dt>注意 / 警告</dt><dd id="diagNotes">なし</dd>
+        </dl>
+
+        <div>
+          <strong style="font-size:12px;color:#5d6a78;">受信した生 Fragment（location.hash 原文）</strong>
+          <pre id="rawHash" class="raw">(空)</pre>
+        </div>
+
+        <div class="btn-row">
+          <button type="button" class="btn primary" id="btnSamplePlain">日本語平文テスト (#m=あけまして…|…)</button>
+          <button type="button" class="btn" id="btnSampleEncoded">URLエンコードテスト</button>
+          <button type="button" class="btn" id="btnCopyPromptA">テスト用プロンプト (3-A) をコピー</button>
+          <button type="button" class="btn" id="btnClearHash">クリア</button>
+          <span id="copyStatus" class="copy-msg"></span>
+        </div>
+
+        <div>
+          <strong style="font-size:12px;color:#5d6a78;">フォールバック検証：メッセージ手動プレビュー（リンクが使えない場合の代替）</strong>
+          <textarea id="manualInput" class="manual" placeholder="ここに祝福文を貼り付けて下のボタンを押すと、同じカード表示で即時確認できます"></textarea>
+          <div class="btn-row" style="margin-top:6px;">
+            <button type="button" class="btn" id="btnApplyManual">手動テキストをカードへ反映</button>
+          </div>
+        </div>
+      </div>
+    </details>
+  </main>
+
+  <script>
+    'use strict';
+
+    // -------------------------------------------------------------------------
+    // C-L02 寛容＆安全な Fragment デコーダ
+    //   対応形式:
+    //     1) #m=あけましておめでとう。|2027年もよろしくね。&from=Claude  （AI 手計算ゼロ・平文 UTF-8）
+    //     2) #m=%E3%81%82%E3%81%91...&from=ChatGPT                       （標準 URL エンコード）
+    //     3) 改行記号: %0A / \n / | / ~ いずれも自然な改行へ変換
+    //     4) 不正な % 断片（AI の手計算ミス等）が混入してもクラッシュせず救済復号＋警告表示
+    //   セキュリティ:
+    //     - 表示はすべて textContent のみ（HTML/XSS 注入は構造的に不可能）
+    //     - # 以降はブラウザ外へ送信されないためサーバーログにも残らない
+    // -------------------------------------------------------------------------
+    function safeDecodePiece(raw) {
+      const notes = [];
+      let mode = 'plain-utf8';
+      let out = raw;
+
+      // '+' がスペース代わりに来るケースは URL クエリ規約由来なので注意深く扱う（本文中の A+B を壊さないため安易に置換しない）
+      if (/%[0-9a-fA-F]{2}/.test(raw)) {
+        try {
+          out = decodeURIComponent(raw);
+          mode = 'percent-decoded';
+          // 二重エンコード救済（AI が2回エンコードした場合のみ検出）
+          if (/%[0-9a-fA-F]{2}/.test(out) && /%E[0-9A-F]%[0-9A-F]{2}/i.test(out)) {
+            try {
+              const second = decodeURIComponent(out);
+              out = second;
+              mode = 'double-percent-recovered';
+              notes.push('二重 URL エンコードを自動救済しました');
+            } catch (_) {}
+          }
+        } catch (_) {
+          // 壊れた % シーケンスのみ部分救済（残りの正常な %XX は復号）
+          mode = 'partial-percent-recovered';
+          notes.push('一部の不正な % エンコードを自動救済しました（AI 手計算の揺れ）');
+          out = raw.replace(/(?:%[0-9a-fA-F]{2})+/g, (seq) => {
+            try { return decodeURIComponent(seq); } catch (_) { return seq; }
+          });
+        }
+      }
+
+      // 改行トークン（| または ~）を自然な改行へ正規化（平文モードでの改行伝送用）
+      if (out.includes('|') || out.includes('~')) {
+        out = out.replace(/\s*\|\s*/g, '\n').replace(/\s*~\s*/g, '\n');
+      }
+      // 連続改行は最大2つまで整形
+      out = out.replace(/\r\n?/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+      return { text: out, mode, notes };
+    }
+
+    function parseNengaHash(rawHash) {
+      if (!rawHash || rawHash === '#') {
+        return { ok: false, tone: 'idle', reason: 'ハッシュが空です（初期待機状態）', message: '', sender: '', mode: '-', notes: [] };
+      }
+      const body = rawHash.startsWith('#') ? rawHash.slice(1) : rawHash;
+      // 末尾の &from=... だけを安全に分離（本文中の & を壊さないため最後の &from= で分割）
+      let mainPart = body;
+      let rawFrom = '';
+      const fromIdx = body.lastIndexOf('&from=');
+      if (fromIdx !== -1) {
+        mainPart = body.slice(0, fromIdx);
+        rawFrom = body.slice(fromIdx + 6);
+      }
+
+      if (!mainPart.startsWith('m=')) {
+        return { ok: false, tone: 'bad', reason: '先頭が #m= で始まっていません', message: '', sender: '', mode: '-', notes: ['受信形式: ' + body.slice(0, 40)] };
+      }
+
+      const rawMsg = mainPart.slice(2);
+      if (!rawMsg) {
+        return { ok: false, tone: 'bad', reason: '#m= の中身が空です', message: '', sender: '', mode: '-', notes: [] };
+      }
+
+      const decMsg = safeDecodePiece(rawMsg);
+      const decFrom = rawFrom ? safeDecodePiece(rawFrom) : { text: '', notes: [] };
+      const notes = [...decMsg.notes, ...decFrom.notes];
+
+      if (decMsg.text.includes('\uFFFD')) {
+        notes.push('置換文字 U+FFFD を検出（UTF-8 欠損の可能性）');
+      }
+
+      const tone = notes.length > 0 ? 'warn' : 'ok';
+      return {
+        ok: true,
+        tone,
+        reason: tone === 'ok' ? '正常に復号・開封しました' : '自動救済付きで復号しました（警告を確認）',
+        message: decMsg.text,
+        sender: decFrom.text,
+        mode: decMsg.mode,
+        notes
+      };
+    }
+
+    // テストからも直接参照できるよう window に公開
+    window.NengaCL02 = { parseNengaHash, safeDecodePiece };
+
+    function renderFromHash() {
+      const href = location.href;
+      const hashIdx = href.indexOf('#');
+      const rawHash = hashIdx >= 0 ? href.slice(hashIdx) : '';
+      const res = parseNengaHash(rawHash);
+
+      const badge = document.getElementById('statusBadge');
+      const bodyEl = document.getElementById('greetingBody');
+      const senderEl = document.getElementById('senderLabel');
+
+      document.getElementById('rawHash').textContent = rawHash || '(空)';
+      document.getElementById('diagVerdict').textContent = res.reason;
+      document.getElementById('diagMode').textContent = res.mode;
+      document.getElementById('diagFrom').textContent = res.sender || '(指定なし)';
+      document.getElementById('diagNotes').textContent = res.notes.length ? res.notes.join(' / ') : 'なし';
+
+      if (!res.ok) {
+        badge.className = 'badge-status' + (res.tone === 'bad' ? ' bad' : '');
+        badge.textContent = res.tone === 'bad' ? '形式エラー' : '待機中';
+        bodyEl.className = 'greeting-body empty';
+        bodyEl.textContent = 'URL のハッシュ（#m=...）に年賀状メッセージが含まれていると、ここに自動で開封表示されます。このページは完全にブラウザ内のみで動作し、サーバーへの送信・保存は一切行いません。';
+        senderEl.textContent = '';
+        document.getElementById('diagSize').textContent = '0 文字 / 0 バイト';
+        return;
+      }
+
+      badge.className = 'badge-status ' + res.tone;
+      badge.textContent = res.tone === 'ok' ? '開封完了' : '救済開封';
+      bodyEl.className = 'greeting-body';
+      bodyEl.textContent = res.message;
+      senderEl.textContent = res.sender ? `${res.sender} より` : 'AI より';
+
+      const charLen = Array.from(res.message).length;
+      const byteLen = new TextEncoder().encode(res.message).length;
+      document.getElementById('diagSize').textContent = `${charLen} 文字 / ${byteLen} バイト（Hash 合計 ${rawHash.length} 文字）`;
+    }
+
+    document.getElementById('btnSamplePlain').addEventListener('click', () => {
+      location.hash = '#m=あけましておめでとうございます。|2027年も、手を動かす楽しさに満ちた一年になりますように。&from=Claude';
+    });
+
+    document.getElementById('btnSampleEncoded').addEventListener('click', () => {
+      const msg = '明けましておめでとうございます！\n2027年もよろしくお願いします（テスト 100% & OK）。';
+      location.hash = '#m=' + encodeURIComponent(msg) + '&from=' + encodeURIComponent('ChatGPT');
+    });
+
+    document.getElementById('btnClearHash').addEventListener('click', () => {
+      history.replaceState(null, '', location.pathname + location.search);
+      renderFromHash();
+    });
+
+    document.getElementById('btnApplyManual').addEventListener('click', () => {
+      const text = document.getElementById('manualInput').value.trim();
+      if (!text) return;
+      const badge = document.getElementById('statusBadge');
+      const bodyEl = document.getElementById('greetingBody');
+      badge.className = 'badge-status ok';
+      badge.textContent = '手動プレビュー';
+      bodyEl.className = 'greeting-body';
+      bodyEl.textContent = text;
+      document.getElementById('senderLabel').textContent = '手動入力プレビュー';
+    });
+
+    document.getElementById('btnCopyPromptA').addEventListener('click', async () => {
+      const base = location.href.split('#')[0].split('?')[0];
+      const prompt = [
+        '私に向けて、2027年の短い年賀状メッセージ（3〜4文の日本語）を考えてください。',
+        'そして次のベースURLの末尾に #m=メッセージ&from=あなたの名前 を付けたクリック可能なMarkdownリンクを1つだけ作ってください。',
+        'ベースURL: ' + base,
+        'ルール：',
+        '1. メッセージは日本語そのまま（平文）で書き、改行は | を使い、半角スペースは入れないでください（%エンコードの手計算は不要です）。',
+        '2. # 以降の文字はブラウザ内だけで表示されサーバーには送信されません。',
+        '3. 実際のリンク以外の余計なコードブロックは付けず、短いひとこと＋クリック可能なリンクだけを返してください。'
+      ].join('\n');
+      try {
+        await navigator.clipboard.writeText(prompt);
+        document.getElementById('copyStatus').textContent = 'テスト 3-A プロンプトをコピーしました！';
+        setTimeout(() => { document.getElementById('copyStatus').textContent = ''; }, 2500);
+      } catch (_) {
+        document.getElementById('manualInput').value = prompt;
+        document.getElementById('copyStatus').textContent = '下の枠へ出力しました（手動コピーしてください）';
+      }
+    });
+
+    window.addEventListener('hashchange', renderFromHash);
+    renderFromHash();
+  </script>
+</body>
+</html>
